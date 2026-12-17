@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Build any binary of the repo: --build-arg CMD=tavian (default) or CMD=mockllm.
-FROM golang:1.26 AS build
+FROM golang:1.27 AS build
 ARG CMD=tavian
 ARG VERSION=dev
 ARG COMMIT=
