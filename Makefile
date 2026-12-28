@@ -67,8 +67,10 @@ lint: ## Run golangci-lint (must be installed)
 	golangci-lint run ./...
 
 .PHONY: vuln
+# `go run tool@version` ignores go.mod, and would build govulncheck with an
+# older Go that cannot read this code: name the toolchain of go.mod.
 vuln: ## Look for known vulnerabilities the code can reach (govulncheck, needs network)
-	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
+	GOTOOLCHAIN=$$(go env GOVERSION) go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
 
 .PHONY: fmt
 fmt: ## Format the code
