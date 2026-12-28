@@ -13,7 +13,7 @@ import (
 // apiKeysChannel is notified, in the transaction that changes them, whenever
 // API keys or revocations change. PostgreSQL delivers it at commit. The
 // notification carries nothing: a listener reads the keys again.
-const apiKeysChannel = "tavian_api_keys"
+const apiKeysChannel = "tavian_api_keys" //nolint:gosec // the name of a notification channel, not a credential
 
 // listenCheck is how long a listener waits without a notification before it
 // checks that its connection still answers.
