@@ -308,6 +308,13 @@ type DatabaseConfig struct {
 	SpoolMaxBytes int64 `yaml:"spool_max_bytes"`
 	// EmitTimeout bounds one event write on the request path.
 	EmitTimeout time.Duration `yaml:"emit_timeout"`
+	// KeysPollEvery is how often the API keys and revocations kept in the
+	// database are read again (default 5s), besides each time PostgreSQL
+	// notifies a change.
+	KeysPollEvery time.Duration `yaml:"keys_poll_every"`
+	// KeysMaxStaleness is how long the database keys keep being served when
+	// they cannot be read (default 15m); after that they are refused.
+	KeysMaxStaleness time.Duration `yaml:"keys_max_staleness"`
 }
 
 type EgressConfig struct {
@@ -617,6 +624,12 @@ func (c *Config) applyDefaults() {
 	}
 	if c.Database.EmitTimeout == 0 {
 		c.Database.EmitTimeout = 2 * time.Second
+	}
+	if c.Database.KeysPollEvery == 0 {
+		c.Database.KeysPollEvery = 5 * time.Second
+	}
+	if c.Database.KeysMaxStaleness == 0 {
+		c.Database.KeysMaxStaleness = 15 * time.Minute
 	}
 	if len(c.Egress.InternalCIDRs) == 0 {
 		c.Egress.InternalCIDRs = DefaultInternalCIDRs()

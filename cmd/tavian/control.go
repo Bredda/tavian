@@ -18,6 +18,7 @@ import (
 	"github.com/bredda/tavian/internal/admin"
 	"github.com/bredda/tavian/internal/config"
 	"github.com/bredda/tavian/internal/ids"
+	"github.com/bredda/tavian/internal/keys"
 	"github.com/bredda/tavian/internal/policy"
 	"github.com/bredda/tavian/internal/quota"
 	"github.com/bredda/tavian/internal/store"
@@ -45,6 +46,7 @@ type controller struct {
 	holder  *config.Holder
 	st      *store.Store
 	qs      *quota.Store
+	keys    *keys.Table // nil without a database
 	now     func() time.Time
 }
 
@@ -157,6 +159,9 @@ func (c *controller) activate(ctx context.Context, who admin.Actor, action strin
 	}
 	c.holder.Store(snap)
 	logKeyExpiries(c.log, snap, time.Now())
+	if c.keys != nil {
+		logRevokedFileKeys(c.log, snap, c.keys)
+	}
 	logAdminTokenExpiries(c.log, snap, time.Now())
 	logInspection(c.log, snap)
 	logPolicies(c.log, snap)

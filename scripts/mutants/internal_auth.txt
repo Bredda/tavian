@@ -7,3 +7,8 @@ internal/auth/auth.go	return generate(AdminTokenPrefix)	return generate(KeyPrefi
 internal/auth/auth.go	Role: t.Role}, nil	Role: config.RoleAdmin}, nil
 internal/auth/auth.go	if t.Expired(now()) {	if false && t.Expired(now()) {
 internal/auth/auth.go	"admin token " + t.ID + " expired"	"admin token expired"
+internal/auth/auth.go	k, ok, fromDatabase = dk, true, true	k, ok, fromDatabase = dk, true, false
+internal/auth/auth.go	k, ok, fromDatabase = dk, true, true	k, ok, fromDatabase = k, ok, true; _ = dk
+internal/auth/auth.go	if a.Keys.Revoked(k.ID) {	if a.Keys.Revoked(k.ID) && fromDatabase {
+internal/auth/auth.go	if fromDatabase && !a.Keys.Fresh() {	if (fromDatabase || true) && !a.Keys.Fresh() {
+internal/auth/auth.go	if fromDatabase && !a.Keys.Fresh() {	if fromDatabase && a.Keys.Fresh() {

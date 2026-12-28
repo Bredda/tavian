@@ -60,6 +60,10 @@ func validIntensity(v float64) bool { return v >= 0 && v <= cost.MaxIntensity &&
 
 var idPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,62}$`)
 
+// ValidID says whether s can be the id of a configured object: a backend, a
+// key, a token.
+func ValidID(s string) bool { return idPattern.MatchString(s) }
+
 // EndpointKey normalises a backend URL to the "host:port" form the egress
 // guard matches on.
 func EndpointKey(u *url.URL) string {
@@ -91,6 +95,13 @@ func Compile(cfg *Config, raw []byte, getenv func(string) string) (*Snapshot, er
 
 	if cfg.Database.URLEnv != "" && getenv(cfg.Database.URLEnv) == "" {
 		addf("database.url_env: environment variable %s is not set", cfg.Database.URLEnv)
+	}
+	poll, stale := cfg.Database.KeysPollEvery, cfg.Database.KeysMaxStaleness
+	if poll < time.Second || poll > time.Hour {
+		addf("database.keys_poll_every: must be between 1s and 1h (got %s)", poll)
+	}
+	if stale < poll || stale > 24*time.Hour {
+		addf("database.keys_max_staleness: must be between keys_poll_every and 24h (got %s)", stale)
 	}
 	if cfg.Database.SpoolMaxBytes < 1<<20 {
 		addf("database.spool_max_bytes: must be at least 1048576 (1 MiB)")

@@ -53,9 +53,9 @@ Each token has a role, which says what it may do ([ADR-0016](adr/0016-admin-role
 |---|---|
 | `auditor` | read: who you are, the running configuration, the revisions and what differs between them, the history of changes, the admin tokens and their use. Changes nothing |
 | `operator` | what an auditor may, and check a configuration (`validate`) and make the gateway read its configuration file again (`reload`) |
-| `admin` | everything, applying and rolling back configurations included |
+| `admin` | everything, applying and rolling back configurations and revoking API keys included |
 
-There is no default role: a token without one is refused when the configuration is loaded. A call that the role does not allow answers `403 forbidden`; when it was an attempt to change something (`reload`, `apply`, `rollback`) it is recorded like any other refused change, with the role, so that probing leaves a trace. A configuration must keep at least one token with the role admin (`no_admin_token` otherwise), or nobody could change it afterwards. Each operation names the lowest role that may call it (`x-required-role`) in the reference at `/admin/docs`.
+There is no default role: a token without one is refused when the configuration is loaded. A call that the role does not allow answers `403 forbidden`; when it was an attempt to change something (`reload`, `apply`, `rollback`, revoking a key) it is recorded like any other refused change, with the role, so that probing leaves a trace. A configuration must keep at least one token with the role admin (`no_admin_token` otherwise), or nobody could change it afterwards. Each operation names the lowest role that may call it (`x-required-role`) in the reference at `/admin/docs`.
 
 ## Calls
 
@@ -73,6 +73,7 @@ Send `Authorization: Bearer tavadm_...`. The role of the token decides what is a
 | `POST /admin/v1/config/apply` | Makes a configuration (`{config, policies, base}`) the active one | admin |
 | `POST /admin/v1/config/rollback` | Makes an earlier revision (`{revision, base}`) the active one again | admin |
 | `POST /admin/v1/config/reload` | Reads the configuration file and the policy directory again, as `SIGHUP` does | operator |
+| `POST /admin/v1/keys/{id}/revoke` | Refuses an API key of the file or of the database from now on, for good ([API_KEYS.md](API_KEYS.md#revoking-a-key)) | admin |
 | `GET /admin/v1/changes` | What the administrators changed, newest first, `limit` and `before` to page | auditor |
 
 ## Revisions
@@ -118,7 +119,7 @@ tavian config tokens                            # the admin tokens: role, expiry
 
 ## Every change is recorded first
 
-A call that changes something (`apply`, `rollback`, `reload`, and the choice made at start) is recorded **before** it takes effect, in one transaction:
+A call that changes something (`apply`, `rollback`, `reload`, revoking a key, and the choice made at start) is recorded **before** it takes effect, in one transaction:
 
 - a row of `admin_changes`: when, who (the token id), which action, which revision it leads to, the outcome (`applied`, or `rejected` for an attempt that was refused), the request id and the caller's address, and a few facts (`previous` revision);
 - an `admin_change` event in the outbox, with the same content, which the audit chain takes in like a decision record ([AUDIT.md](AUDIT.md)).
@@ -129,4 +130,6 @@ If the record cannot be written the call answers `503 audit_unavailable` and not
 
 ## Metrics
 
-`tavian_admin_requests_total{action, outcome}` counts calls that change something (`applied`, `rejected`, `audit_unavailable`, `failed`) and refused credentials (`unauthenticated`). The administrator's identity is never a label.
+`tavian_admin_requests_total{action, outcome}` counts calls that change something (`applied`, `rejected`, `audit_unavailable`, `failed`) and refused credentials (`unauthenticated`). The administrator's identity is never a label. A revocation that the database cannot take is `503 unavailable`, counted as `failed`: nothing was revoked, and the file is the way to cut the key off meanwhile.
+
+The revocation list is followed by `tavian_api_keys_database_read_age_seconds` (alert when it grows well past `database.keys_poll_every`), `tavian_api_keys_revoked` and `tavian_api_keys_database`.

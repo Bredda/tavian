@@ -128,6 +128,8 @@ log:
 #   spool_dir: /var/lib/tavian/spool      # holds events while PostgreSQL is down: use persistent storage
 #   spool_max_bytes: 67108864             # when full and PostgreSQL is still down, requests get 503
 #   emit_timeout: 2s
+#   keys_poll_every: 5s                   # how often the key revocation list is read again (changes are also notified)
+#   keys_max_staleness: 15m               # database keys are refused when they could not be read for this long
 
 # What counts as "internal" for the egress guard. Defaults: loopback, RFC 1918,
 # link-local, IPv6 ULA. Internal backends (and all backends when air-gapped)

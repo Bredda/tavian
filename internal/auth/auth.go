@@ -23,6 +23,10 @@ import (
 // deliberately never shown to the caller.
 var ErrUnauthenticated = errors.New("unauthenticated")
 
+// ErrUnavailable is returned when a credential cannot be checked: the gateway
+// knows it, but what it knows may be out of date. The caller may try again.
+var ErrUnavailable = errors.New("authentication unavailable")
+
 // Reason returns the operator-facing explanation attached to an
 // authentication failure, if any.
 func Reason(err error) string {
@@ -116,10 +120,27 @@ type Authenticator interface {
 	Authenticate(r *http.Request) (*Identity, error)
 }
 
+// KeyTable is what the database says about API keys, held in memory
+// (ADR-0018). Its methods are called on every request and never do I/O.
+type KeyTable interface {
+	// Revoked says whether the key id is on the revocation list.
+	Revoked(id string) bool
+	// Lookup returns the database key holding the secret with this hash,
+	// with the expiry of that secret.
+	Lookup(hash string) (*config.APIKey, bool)
+	// Fresh says whether the table was read recently enough for its keys to
+	// be served.
+	Fresh() bool
+}
+
 // APIKeyAuthenticator validates `Authorization: Bearer <key>` against the keys
-// of the current config snapshot.
+// of the current config snapshot and, when it has one, of the database. A
+// secret the database knows is governed by the database, even when the
+// configuration file lists it too; a revoked key is refused wherever it comes
+// from.
 type APIKeyAuthenticator struct {
 	Snap *config.Holder
+	Keys KeyTable         // nil without a database
 	Now  func() time.Time // for tests; defaults to time.Now
 }
 
@@ -132,9 +153,24 @@ func (a APIKeyAuthenticator) Authenticate(r *http.Request) (*Identity, error) {
 	if !ok {
 		return nil, unauthenticated("no bearer credential")
 	}
-	k, ok := s.Keys[HashKey(token)]
+	hash := HashKey(token)
+	k, ok := s.Keys[hash]
+	fromDatabase := false
+	if a.Keys != nil {
+		if dk, found := a.Keys.Lookup(hash); found {
+			k, ok, fromDatabase = dk, true, true
+		}
+	}
 	if !ok {
 		return nil, unauthenticated("unknown API key")
+	}
+	if a.Keys != nil {
+		if a.Keys.Revoked(k.ID) {
+			return nil, unauthenticated("API key " + k.ID + " revoked")
+		}
+		if fromDatabase && !a.Keys.Fresh() {
+			return nil, fmt.Errorf("%w: the database keys are older than database.keys_max_staleness", ErrUnavailable)
+		}
 	}
 	now := time.Now
 	if a.Now != nil {

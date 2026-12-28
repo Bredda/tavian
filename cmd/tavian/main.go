@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/signal"
 	"reflect"
+	"slices"
 	"sync"
 	"syscall"
 	"time"
@@ -22,6 +23,7 @@ import (
 	"github.com/bredda/tavian/internal/chain"
 	"github.com/bredda/tavian/internal/config"
 	"github.com/bredda/tavian/internal/egress"
+	"github.com/bredda/tavian/internal/keys"
 	"github.com/bredda/tavian/internal/meter"
 	"github.com/bredda/tavian/internal/outbox"
 	"github.com/bredda/tavian/internal/provider/openai"
@@ -230,7 +232,7 @@ func cmdServe(args []string, stdout, stderr io.Writer) int {
 	logAdminTokenExpiries(log, snap, time.Now())
 	logInspection(log, snap)
 	logPolicies(log, snap)
-	var authn auth.Authenticator = auth.APIKeyAuthenticator{Snap: holder}
+	apiKeys := auth.APIKeyAuthenticator{Snap: holder}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
@@ -280,6 +282,35 @@ func cmdServe(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
+	// The database says which keys are revoked, and holds some: it is read
+	// before the first request is served, then followed (ADR-0018).
+	var keyTable *keys.Table
+	keysDone := make(chan struct{})
+	stopKeys := func() {}
+	if st == nil {
+		close(keysDone)
+	} else {
+		keyTable = keys.New(st, keys.Options{PollEvery: cfg.Database.KeysPollEvery, MaxStaleness: cfg.Database.KeysMaxStaleness, Log: log})
+		if err := keyTable.Load(ctx); err != nil {
+			log.Error("API keys", "error", err)
+			return 1
+		}
+		// it outlives the signal context: requests still authenticate while
+		// the servers drain
+		var keysCtx context.Context
+		keysCtx, stopKeys = context.WithCancel(context.Background())
+		defer stopKeys()
+		go func() {
+			defer close(keysDone)
+			keyTable.Run(keysCtx)
+		}()
+		apiKeys.Keys = keyTable
+		ctl.keys = keyTable
+		metrics.WatchKeyTable(keyTable.Age, keyTable.Counts)
+		logRevokedFileKeys(log, snap, keyTable)
+	}
+	var authn auth.Authenticator = apiKeys
+
 	if cfg.OIDC.Issuer != "" {
 		verifier := auth.NewJWTVerifier(cfg.OIDC, guard.HTTPClient(15*time.Second), log)
 		go verifier.Run(ctx)
@@ -306,6 +337,9 @@ func cmdServe(args []string, stdout, stderr io.Writer) int {
 			logAdminTokenExpiries(log, snap, time.Now())
 			logInspection(log, snap)
 			logPolicies(log, snap)
+			if keyTable != nil {
+				logRevokedFileKeys(log, snap, keyTable)
+			}
 		}
 	}
 
@@ -342,6 +376,7 @@ func cmdServe(args []string, stdout, stderr io.Writer) int {
 	stopUses := func() {}
 	if st != nil {
 		adminAPI.Store = st
+		adminAPI.Keys = keyTable
 		// The use of the admin tokens is counted in memory and written every
 		// few seconds; the last write is made once the listeners are drained.
 		adminAPI.Uses = admin.NewUses()
@@ -405,6 +440,8 @@ func cmdServe(args []string, stdout, stderr io.Writer) int {
 	<-flushed
 	stopUses()
 	<-usesDone
+	stopKeys()
+	<-keysDone
 	stopWorkers()
 	<-workersDone
 	return code
@@ -577,6 +614,21 @@ func logKeyExpiries(log *slog.Logger, snap *config.Snapshot, now time.Time) {
 	}
 	if len(e.Soon) > 0 {
 		log.Warn("API keys expire within 14 days", "keys", e.Soon)
+	}
+}
+
+// logRevokedFileKeys names the keys of the configuration that are on the
+// revocation list: they are refused, and can be removed from the file.
+func logRevokedFileKeys(log *slog.Logger, snap *config.Snapshot, revoked interface{ Revoked(id string) bool }) {
+	var ids []string
+	for _, k := range snap.Keys {
+		if revoked.Revoked(k.ID) {
+			ids = append(ids, k.ID)
+		}
+	}
+	if len(ids) > 0 {
+		slices.Sort(ids)
+		log.Warn("API keys of the configuration are revoked and refused", "keys", slices.Compact(ids))
 	}
 }
 

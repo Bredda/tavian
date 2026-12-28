@@ -138,9 +138,7 @@ func (s *server) models(w http.ResponseWriter, r *http.Request) string {
 	}
 	id, err := s.Auth.Authenticate(r)
 	if err != nil {
-		s.Log.InfoContext(r.Context(), "authentication failed", "reason", auth.Reason(err))
-		unauthorized(w)
-		return "unauthenticated"
+		return s.refuseCredential(w, r, err)
 	}
 	data := []map[string]any{}
 	for _, name := range snap.ModelNames {
@@ -152,6 +150,20 @@ func (s *server) models(w http.ResponseWriter, r *http.Request) string {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"object": "list", "data": data})
 	return "ok"
+}
+
+// refuseCredential answers a request whose credential was not accepted, and
+// returns the outcome to count.
+func (s *server) refuseCredential(w http.ResponseWriter, r *http.Request, err error) string {
+	if errors.Is(err, auth.ErrUnavailable) {
+		s.Log.WarnContext(r.Context(), "authentication unavailable", "error", err)
+		w.Header().Set("Retry-After", "5")
+		writeError(w, http.StatusServiceUnavailable, "server_error", "auth_unavailable", "the gateway cannot check this credential right now")
+		return "auth_unavailable"
+	}
+	s.Log.InfoContext(r.Context(), "authentication failed", "reason", auth.Reason(err))
+	unauthorized(w)
+	return "unauthenticated"
 }
 
 // decisionHeader carries the id of the decision record of a request. It is the
@@ -242,9 +254,7 @@ func (s *server) chat(w http.ResponseWriter, r *http.Request) string {
 	// trail: anyone could otherwise fill it.
 	id, err := s.Auth.Authenticate(r)
 	if err != nil {
-		s.Log.InfoContext(r.Context(), "authentication failed", "reason", auth.Reason(err))
-		unauthorized(w)
-		return "unauthenticated"
+		return s.refuseCredential(w, r, err)
 	}
 
 	// Fail closed (ADR-0005): do not serve a request whose records could not
