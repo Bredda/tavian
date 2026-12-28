@@ -29,3 +29,12 @@ internal/store/auditor.go	"outbox", "outbox_consumers", "outbox_prunes", "schema
 internal/store/auditor.go	var ReservedTables = []string{"admin_token_use", "usage_hourly"}	var ReservedTables = []string{"usage_hourly"}
 internal/store/auditor.go	tables = append(tables, q(schema, t))	tables = append(tables, q(t))
 internal/store/auditor.go	GRANT USAGE ON SCHEMA %[3]s TO %[1]s;	GRANT ALL ON SCHEMA %[3]s TO %[1]s;
+internal/store/apikeys.go	case !inFile && !out.InDatabase:	case !inFile:
+internal/store/apikeys.go	case !inFile && !out.InDatabase:	case !inFile && !out.InDatabase && false:
+internal/store/apikeys.go	out.Already = true	out.Already = false
+internal/store/apikeys.go	"in_file": inFile, 	"in_file": false, 
+internal/store/apikeys.go	c.Detail = detail	c.Detail = nil; _ = detail
+internal/store/apikeys.go	SELECT pg_notify($1, '')	SELECT $1::text
+internal/store/apikeys.go	c.ExpiresAt = expires.UTC()	c.ExpiresAt = time.Time{}
+internal/store/apikeys.go	set.Revoked[id] = at.UTC()	_ = at
+internal/store/apikeys.go	expires = &secret.ExpiresAt	expires = nil

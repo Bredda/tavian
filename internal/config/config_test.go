@@ -1104,13 +1104,15 @@ func TestDatabaseKeySettings(t *testing.T) {
 			t.Errorf("%q: %v", ok, err)
 		}
 	}
+	// the whole name and colon: one message names the other setting
+	const pollErr, staleErr = "database.keys_poll_every:", "database.keys_max_staleness:"
 	for extra, want := range map[string]string{
-		"  keys_poll_every: 500ms\n":   "keys_poll_every",
-		"  keys_poll_every: 2h\n":      "keys_poll_every",
-		"  keys_poll_every: -1s\n":     "keys_poll_every",
-		"  keys_max_staleness: 4s\n":   "keys_max_staleness", // shorter than the default poll
-		"  keys_max_staleness: 25h\n":  "keys_max_staleness",
-		"  keys_max_staleness: -15m\n": "keys_max_staleness",
+		"  keys_poll_every: 500ms\n":   pollErr,
+		"  keys_poll_every: 2h\n":      pollErr,
+		"  keys_poll_every: -1s\n":     pollErr,
+		"  keys_max_staleness: 4s\n":   staleErr, // shorter than the default poll
+		"  keys_max_staleness: 25h\n":  staleErr,
+		"  keys_max_staleness: -15m\n": staleErr,
 	} {
 		if _, err := compile(extra); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: %v", extra, err)

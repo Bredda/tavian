@@ -20,3 +20,7 @@ internal/config/snapshot.go	f < time.Second || f > time.Hour	f < time.Second || 
 internal/config/snapshot.go	f < time.Second || f > time.Hour	f < 0 || f > time.Hour
 internal/config/snapshot.go	e = append(e, expiring{t.ID, t.ExpiresAt})	_ = t
 internal/config/config.go	c.Admin.UseFlushEvery = 30 * time.Second	c.Admin.UseFlushEvery = 31 * time.Second
+internal/config/snapshot.go	if poll < time.Second || poll > time.Hour {	if poll > time.Hour {
+internal/config/snapshot.go	if poll < time.Second || poll > time.Hour {	if poll < time.Second {
+internal/config/snapshot.go	if stale < poll || stale > 24*time.Hour {	if stale > 24*time.Hour {
+internal/config/snapshot.go	if stale < poll || stale > 24*time.Hour {	if stale < poll {

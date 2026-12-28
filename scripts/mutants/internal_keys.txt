@@ -1,0 +1,14 @@
+# the in-memory view of the database keys and of the revocation list
+internal/keys/keys.go	keys: len(set.Keys), readAt: at}	keys: len(set.Keys), readAt: at.Add(-time.Hour)}
+internal/keys/keys.go	k, ok := set.Keys[s.KeyID]	k, ok := set.Keys[s.KeyID]; ok = true
+internal/keys/keys.go	ExpiresAt: s.ExpiresAt,	ExpiresAt: time.Time{},
+internal/keys/keys.go	MaxClassification: config.Classification(k.MaxClassification),	MaxClassification: config.Classification("restricted"),
+internal/keys/keys.go	for id := range set.Revoked {	for id := range map[string]bool(nil) {
+internal/keys/keys.go	next.revoked = maps.Clone(next.revoked)	_ = maps.Clone(next.revoked)
+internal/keys/keys.go	func (t *Table) Revoke(id string) {	func (t *Table) Revoke(id string) { if id != "" { return }
+internal/keys/keys.go	return t.Age() <= t.opts.MaxStaleness	return t.Age() < t.opts.MaxStaleness
+internal/keys/keys.go	return t.Age() <= t.opts.MaxStaleness	return t.Age() >= 0
+internal/keys/keys.go	changed() // what changed while nobody listened	_ = changed // what changed while nobody listened
+internal/keys/keys.go	tick := time.NewTicker(t.opts.PollEvery)	tick := time.NewTicker(time.Hour)
+internal/keys/keys.go	}, changed)	}, func() {})
+internal/keys/keys.go	wait, down := first, false	wait, down := time.Hour, false

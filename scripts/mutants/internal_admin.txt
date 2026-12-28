@@ -53,3 +53,8 @@ internal/admin/admin.go	ti.Uses += u.Uses	ti.Uses = u.Uses
 internal/admin/admin.go	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })	_ = sort.Slice
 internal/admin/admin.go	auth.AdminAuthenticator{Snap: d.Snap, Now: d.Now}	auth.AdminAuthenticator{Snap: d.Snap}
 internal/admin/admin.go	a.Uses.Touch(who.TokenID, a.now(), c.remote)	_ = who
+internal/admin/keys.go	if k.ID == id {	if k.ID != id {
+internal/admin/keys.go	if !config.ValidID(id) {	if false && !config.ValidID(id) {
+internal/admin/keys.go	a.Keys.Revoke(id)	_ = id
+internal/admin/keys.go	store.OutcomeRejected, map[string]string{"code": "not_found"}	store.OutcomeApplied, map[string]string{"code": "not_found"}
+internal/admin/keys.go	AlreadyRevoked: res.Already}	AlreadyRevoked: false}
