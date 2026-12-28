@@ -205,12 +205,14 @@ func TestExportTimeWindowEdges(t *testing.T) {
 
 // Times are written in UTC whatever the zone of the machine that exports.
 func TestExportTimesAreUTC(t *testing.T) {
+	// time.Local is global and the pool reads the clock in the background: set
+	// it before the pool opens, restore it after the pool has closed.
+	saved := time.Local
+	time.Local = time.FixedZone("elsewhere", 5*3600)
+	t.Cleanup(func() { time.Local = saved })
 	e := newEnv(t, false)
 	e.decisions(1, "d")
 	e.chained(1)
-	saved := time.Local
-	time.Local = time.FixedZone("elsewhere", 5*3600)
-	defer func() { time.Local = saved }()
 	got := e.export(e.st.Pool(), ExportOptions{})
 	if len(got) != 1 || got[0].OccurredAt.Location() != time.UTC {
 		t.Fatalf("entries = %+v", got)
