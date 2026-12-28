@@ -18,8 +18,9 @@ Each ADR captures one significant decision: context, decision, consequences. Sta
 | [0012](0012-ml-detectors-as-local-sidecar.md) | ML detectors run as an optional local sidecar | Accepted |
 | [0013](0013-trunk-based-development-and-release-please.md) | Trunk-based development with Conventional Commits and release-please | Accepted |
 | [0014](0014-dco-sign-off.md) | Developer Certificate of Origin for contributions | Accepted |
-| [0015](0015-go-version-policy.md) | Go version policy: the latest stable release | Accepted |
+| [0015](0015-go-version-policy.md) | Go version policy: the latest stable release | Superseded by ADR-0017 |
 | [0016](0016-admin-roles.md) | Roles of the administration API | Accepted |
+| [0017](0017-go-patch-releases-and-vulnerability-check.md) | Go patch releases are pinned, and known vulnerabilities are checked | Accepted |
 
 ## Template
 
