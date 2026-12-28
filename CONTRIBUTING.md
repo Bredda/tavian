@@ -9,6 +9,7 @@ Requirements: Go (see `go.mod`), Docker (for the demo stack), `golangci-lint` v2
 ```bash
 make test        # unit tests with the race detector
 make lint        # golangci-lint
+make vuln        # known vulnerabilities the code can reach (govulncheck)
 make build       # binaries in ./bin
 make demo        # gateway + PostgreSQL + mock backend on localhost:8080, see README
 make conformance # official OpenAI Python/Node SDKs against the gateway (needs Python 3, Node 20+)
@@ -47,6 +48,7 @@ Versions and changelog are generated, never edited by hand.
 
 - On every merge to `main`, release-please updates a single open PR titled `chore: release x.y.z` with the version bump and `CHANGELOG.md` entries computed from the squash commits.
 - **Merging that PR is how a release is made**: it creates the tag `vX.Y.Z` and the GitHub release, then CI attaches binaries with checksums and publishes the container image to GHCR.
+- Before building the artefacts, the release runs `govulncheck` on the tag. If it fails, the tag and the GitHub release exist without binaries or image: fix on `main`, then release again.
 - While the project is `0.x`: `feat` bumps the minor version, `fix` the patch, and a breaking change (`!`) also bumps the minor. `1.0.0` is cut deliberately (`release-as`) when the API and configuration are declared stable.
 - `refactor`, `test`, `build`, `ci` and `chore` are hidden from the release notes; `docs` and `perf` are listed. Only `feat`, `fix` and breaking changes are guaranteed to trigger a release.
 - Hotfix = a normal `fix:` PR to `main` followed by merging the release PR. A `release/x.y` maintenance branch is created only if an older line must receive a security backport (cherry-pick through a PR).
@@ -80,4 +82,4 @@ Every commit carries a `Signed-off-by: Name <email>` line, which certifies the [
 
 ### Go version
 
-Tavian is built and tested with the latest stable Go release only ([ADR-0015](docs/adr/0015-go-version-policy.md)): `go.mod`, the CI and the Dockerfile move together within a month of a new release.
+Tavian is built and tested with the latest stable Go release only ([ADR-0017](docs/adr/0017-go-patch-releases-and-vulnerability-check.md)). The `go` line of `go.mod` names it with its patch number, and the CI and the release binaries use exactly that version. A new minor release is adopted within a month (`go.mod` and Dockerfile together); a patch release that fixes a reported vulnerability is adopted as soon as `govulncheck` reports it.

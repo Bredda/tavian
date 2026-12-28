@@ -1,6 +1,6 @@
 # ADR-0015: Go version policy
 
-- Status: Accepted (2026-10-09)
+- Status: Superseded by [ADR-0017](0017-go-patch-releases-and-vulnerability-check.md)
 - Date: 2026-10-09
 
 ## Context

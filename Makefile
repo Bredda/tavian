@@ -8,6 +8,9 @@ LDFLAGS := -s -w \
 
 COMPOSE := docker compose -f deploy/compose/docker-compose.yml
 
+# Version of govulncheck, here and in the CI.
+GOVULNCHECK_VERSION ?= v1.11.0
+
 .PHONY: help
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"} /^[a-zA-Z_-]+:.*##/ {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -62,6 +65,10 @@ cover: ## Run tests and print total coverage
 .PHONY: lint
 lint: ## Run golangci-lint (must be installed)
 	golangci-lint run ./...
+
+.PHONY: vuln
+vuln: ## Look for known vulnerabilities the code can reach (govulncheck, needs network)
+	go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
 
 .PHONY: fmt
 fmt: ## Format the code
