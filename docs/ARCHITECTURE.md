@@ -47,7 +47,7 @@ In every profile, **no component other than the gateway data plane** (IdP, datab
 ```
 
 ### Data plane
-Stateless-ish request path. Holds an immutable in-memory **config snapshot** (models, backends, policies, quotas, API key hashes, rulesets). Never queries PostgreSQL to serve a request.
+Stateless-ish request path. Holds an immutable in-memory **config snapshot** (models, backends, policies, quotas, API key hashes, rulesets). Never queries PostgreSQL to serve a request: the API key revocation list and the keys held by the database are in memory too, kept up to date by notification and polling ([ADR-0018](adr/0018-database-api-keys.md)).
 
 ### Control plane
 Admin API and its command line (`tavian config`; a UI later), described in [ADMIN_API.md](ADMIN_API.md). Validates and versions configuration, produces a new snapshot revision, publishes it; today it lists, compares, validates, applies and rolls back configuration revisions, reloads the configuration file, and lists the changes made. In the baseline it lives in the same binary as the data plane, behind a separate listener and separate authentication; the boundary is a package boundary now and can become a process boundary later ([ADR-0003](adr/0003-config-snapshots-and-plane-separation.md)).
@@ -167,6 +167,7 @@ cmd/tavian/                ✓ entrypoint: serve, validate, migrate, policy test
 cmd/mockllm/               ✓ fake OpenAI-compatible backend for demos and tests
 internal/config/           ✓ strict YAML → validated, immutable Snapshot; profile rules; Holder
 internal/auth/             ✓ API keys and OIDC access tokens (JWKS cache) → Identity
+internal/keys/             ✓ the database's API keys and revocation list, in memory, following the database
 internal/egress/           ✓ the only outbound dialer: allow-list + internal-address enforcement
 internal/router/           ✓ model → backend (first target allowed by the constraints; strategies and health later)
 internal/provider/openai/  ✓ OpenAI-compatible adapter: streaming relay + usage extraction

@@ -252,6 +252,26 @@ func (m *Metrics) WatchInflight(inflight func() float64) {
 	}, inflight))
 }
 
+// WatchKeyTable exposes how the in-memory view of the database keys follows
+// the database: the age of the last successful reading, how many keys the
+// database holds and how many key ids are revoked.
+func (m *Metrics) WatchKeyTable(age func() time.Duration, counts func() (keys, revoked int)) {
+	m.reg.MustRegister(
+		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+			Name: "tavian_api_keys_database_read_age_seconds",
+			Help: "Seconds since the API keys and revocations were last read from the database. Beyond database.keys_max_staleness, database keys are refused.",
+		}, func() float64 { return age().Seconds() }),
+		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+			Name: "tavian_api_keys_database",
+			Help: "API keys held by the database.",
+		}, func() float64 { k, _ := counts(); return float64(k) }),
+		prometheus.NewGaugeFunc(prometheus.GaugeOpts{
+			Name: "tavian_api_keys_revoked",
+			Help: "API key ids on the revocation list.",
+		}, func() float64 { _, r := counts(); return float64(r) }),
+	)
+}
+
 // WatchAPIKeys exposes API key expiry from the current configuration (so a
 // reload is reflected at the next scrape). Key ids are not labels: the logs
 // name the keys, the metrics say whether to look.

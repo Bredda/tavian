@@ -58,13 +58,31 @@ To make the old key stop earlier or later than planned, change its
 
 ## Revoking a key
 
-Remove its entry and reload. It is refused from the next request on: the
-configuration is read from memory, not from a cache that has to expire. A key
-that must be cut off while the file cannot be edited can be given an
-`expires_at` in the past, which has the same effect.
+There are two ways.
 
-An invalid reload (for example a typo) is rejected and the previous
-configuration stays active, so check the log after a revocation.
+**Through the administration API**, without touching the file or reloading:
+
+```bash
+curl -X POST -H "Authorization: Bearer $TAVIAN_ADMIN_TOKEN" \
+  http://127.0.0.1:9090/admin/v1/keys/research-app/revoke
+```
+
+The key id goes on a **revocation list** in the database ([ADR-0018](adr/0018-database-api-keys.md)). It takes a token with the role `admin` ([ADMIN_API.md](ADMIN_API.md)), and it is recorded with its author in the change history and the audit chain.
+
+- The gateway that answers refuses the key from that answer on, with the usual `401`; the log names the key.
+- Other gateways on the same database follow within milliseconds: PostgreSQL notifies them. They also read the list again every `database.keys_poll_every` (5 seconds by default), which is the worst case when a notification is missed.
+- It is **permanent** and it wins over the configuration file: a reload, a rollback or a restart does not bring the key back. A replacement takes a new `id`. The gateway names the revoked keys of its file in its log at startup and at every change, so that they can be removed.
+- Requests already being answered, streams included, run to their end.
+
+**Through the file**: remove the entry and reload. It is refused from the next request on: the configuration is read from memory, not from a cache that has to expire. A key that must be cut off while the file cannot be edited, and without the administration API, can be given an `expires_at` in the past. An invalid reload (for example a typo) is rejected and the previous configuration stays active, so check the log after a revocation.
+
+### When the database cannot be read
+
+Requests are authenticated from memory, never by a query. A gateway that loses the database keeps the revocations it knows and goes on serving the keys of its file. It does **not learn of new revocations** until it reads the database again: a key revoked elsewhere during the cut is still accepted by that gateway, however long the cut lasts. Alert on `tavian_api_keys_database_read_age_seconds`, and to cut a key off on an isolated gateway, remove it from its file and reload.
+
+Keys that are held by the database follow a stricter rule: after `database.keys_max_staleness` (15 minutes by default) without a successful reading they are refused with `503 auth_unavailable`.
+
+A connection pooler in transaction mode does not carry notifications: gateways then rely on `keys_poll_every` alone.
 
 ## Clearance: `max_classification`
 
@@ -90,7 +108,7 @@ their allowed models add up.
 
 ## What is not there (yet)
 
-- Last-use tracking and a revocation list need the database and the admin API:
-  they come with M3, together with database-backed keys.
+- The administration API does not create or rotate keys, and does not record
+  when a key was last used: keys are declared in the configuration file.
 - OIDC access tokens cannot be revoked before they expire. Keep their lifetime
   short at the identity provider.

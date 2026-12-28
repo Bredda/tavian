@@ -30,6 +30,10 @@ type fakeStore struct {
 	active    string
 	uses      map[string]store.TokenUse
 	failOn    bool
+
+	// API keys: those the database holds and those revoked
+	dbKeys  map[string]bool
+	revoked map[string]time.Time
 }
 
 var errDown = errors.New("database down")
@@ -102,6 +106,27 @@ func (f *fakeStore) ActiveRevision(context.Context) (store.Active, bool, error) 
 	return store.Active{Revision: f.active}, f.active != "", nil
 }
 
+func (f *fakeStore) RevokeAPIKey(_ context.Context, id string, inFile bool, c store.AdminChange) (store.Revocation, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.failOn {
+		return store.Revocation{}, errDown
+	}
+	at, already := f.revoked[id]
+	if !already {
+		if !inFile && !f.dbKeys[id] {
+			return store.Revocation{}, store.ErrNotFound
+		}
+		at = c.OccurredAt
+		if f.revoked == nil {
+			f.revoked = map[string]time.Time{}
+		}
+		f.revoked[id] = at
+	}
+	f.changes = append(f.changes, c)
+	return store.Revocation{RevokedAt: at, Already: already, InDatabase: f.dbKeys[id]}, nil
+}
+
 // fakeControl lets a test decide what each operation does and sees what it was asked.
 type fakeControl struct {
 	reload   func(Actor) (Result, error)
@@ -152,7 +177,11 @@ type fixture struct {
 	holder   *config.Holder
 	uses     *Uses
 	observed []string
+	revoked  []string // what the running gateway was told to refuse
 }
+
+// Revoke makes the fixture the KeyRevoker of the API.
+func (f *fixture) Revoke(id string) { f.revoked = append(f.revoked, id) }
 
 func ok(rev string) func(Actor) (Result, error) {
 	return func(Actor) (Result, error) { return Result{Revision: rev, Previous: "000000000000"}, nil }
@@ -171,6 +200,7 @@ func newFixture(t *testing.T) *fixture {
 			auth.HashKey(secretO): {ID: "olivia", Role: config.RoleOperator},
 			auth.HashKey(secretA): {ID: "aude", Role: config.RoleAuditor},
 		},
+		Keys: map[string]*config.APIKey{"hash-of-a-file-key": {ID: "file-key"}},
 	})
 	f.control.reload = ok("bbbbbbbbbbbb")
 	f.control.apply = func(Actor, ApplyRequest) (Result, error) { return Result{Revision: "bbbbbbbbbbbb"}, nil }
@@ -184,7 +214,7 @@ func (f *fixture) serve(t *testing.T, c Controller) *httptest.Server {
 	t.Helper()
 	f.uses = NewUses()
 	d := Deps{
-		Snap: f.holder, Store: f.store, Log: slog.New(slog.DiscardHandler), Uses: f.uses,
+		Snap: f.holder, Store: f.store, Log: slog.New(slog.DiscardHandler), Uses: f.uses, Keys: f,
 		Observe: func(action, outcome string) { f.observed = append(f.observed, action+":"+outcome) },
 		Now:     func() time.Time { return time.Date(2026, 10, 10, 12, 0, 0, 0, time.UTC) },
 	}
@@ -245,6 +275,7 @@ var allRoutes = []struct{ method, path string }{
 	{"GET", "/admin/v1/config/diff?from=active"},
 	{"POST", "/admin/v1/config/validate"}, {"POST", "/admin/v1/config/reload"},
 	{"POST", "/admin/v1/config/apply"}, {"POST", "/admin/v1/config/rollback"},
+	{"POST", "/admin/v1/keys/file-key/revoke"},
 }
 
 func TestEveryRouteNeedsAnAdminToken(t *testing.T) {
@@ -646,6 +677,7 @@ var expectedAccess = map[string]map[config.Role]bool{
 	"POST /admin/v1/config/reload":        {config.RoleAdmin: true, config.RoleOperator: true},
 	"POST /admin/v1/config/apply":         {config.RoleAdmin: true},
 	"POST /admin/v1/config/rollback":      {config.RoleAdmin: true},
+	"POST /admin/v1/keys/{id}/revoke":     {config.RoleAdmin: true},
 }
 
 var tokenOf = map[config.Role]string{config.RoleAdmin: secret, config.RoleOperator: secretO, config.RoleAuditor: secretA}

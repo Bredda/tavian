@@ -365,6 +365,45 @@ paths:
         "409": { $ref: "#/components/responses/Refused" }
         "422": { $ref: "#/components/responses/Refused" }
         "503": { $ref: "#/components/responses/NotMade" }
+  /admin/v1/keys/{id}/revoke:
+    post:
+      tags: [API keys]
+      operationId: revokeKey
+      x-required-role: admin
+      summary: Refuse an API key from now on
+      description: |
+        Puts the key id on the revocation list, for good: every secret under
+        that id is refused, whether the key is in the configuration file or in
+        the database, and a reload or a rollback does not bring it back. This
+        gateway refuses the key before it answers; the others do within a few
+        seconds (`database.keys_poll_every` at worst). A replacement takes a
+        new id. Revoking a revoked key changes nothing and is recorded too.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+          description: The `id` of the key, as in `api_keys`.
+      responses:
+        "200":
+          description: The key is revoked.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Revocation" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404":
+          description: Neither the running configuration nor the database has a key with this id.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "501":
+          description: The gateway has no database.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "503": { $ref: "#/components/responses/NotMade" }
   /admin/v1/changes:
     get:
       tags: [History]
@@ -464,6 +503,13 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
   schemas:
+    Revocation:
+      type: object
+      required: [id, revoked_at, already_revoked]
+      properties:
+        id: { type: string, examples: [research-app] }
+        revoked_at: { type: string, format: date-time, description: When the key was revoked the first time. }
+        already_revoked: { type: boolean }
     Token:
       type: object
       required: [id, role, expired, uses]
@@ -550,7 +596,7 @@ components:
         occurred_at: { type: string, format: date-time }
         actor: { type: string, description: The id of the admin token, or `sighup` for a reload by signal. }
         action: { type: string, examples: [config.reload] }
-        target: { type: string, description: What the change applies to (a revision). }
+        target: { type: string, description: What the change applies to (a revision, or an API key id). }
         outcome: { type: string, enum: [applied, rejected] }
         request_id: { type: string }
         remote_addr: { type: string }

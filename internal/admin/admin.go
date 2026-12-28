@@ -44,7 +44,12 @@ type Store interface {
 	ListRevisions(ctx context.Context, limit int, before int64) ([]store.StoredRevision, int64, error)
 	ActiveRevision(ctx context.Context) (store.Active, bool, error)
 	TokenUses(ctx context.Context) (map[string]store.TokenUse, error)
+	RevokeAPIKey(ctx context.Context, id string, inFile bool, c store.AdminChange) (store.Revocation, error)
 }
+
+// KeyRevoker applies to the running gateway a revocation that the database
+// holds (internal/keys).
+type KeyRevoker interface{ Revoke(id string) }
 
 // Rejection is returned by a change that was refused: the configuration is
 // invalid, cannot be applied to a running gateway, or is not based on the
@@ -134,6 +139,8 @@ type Deps struct {
 	Store Store
 	// Control changes the configuration; without one the API only reads.
 	Control Controller
+	// Keys takes the revocations of API keys; without it none can be made.
+	Keys KeyRevoker
 	// Uses counts the use of the tokens; without it nothing is counted.
 	Uses *Uses
 	Log  *slog.Logger
@@ -218,6 +225,7 @@ var routes = []route{
 	{RouteInfo{"POST", "/config/reload", PermOperate, true}, ActionReload, (*api).reload},
 	{RouteInfo{"POST", "/config/apply", PermChange, true}, ActionApply, (*api).apply},
 	{RouteInfo{"POST", "/config/rollback", PermChange, true}, ActionRollback, (*api).rollback},
+	{RouteInfo{"POST", "/keys/{id}/revoke", PermChange, true}, ActionRevokeKey, (*api).revokeKey},
 }
 
 // Routes lists the routes of the API with the permission each one needs.

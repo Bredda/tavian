@@ -19,9 +19,9 @@ var AuditorTables = []string{
 }
 
 // ReservedTables are the tables the auditor role does not get: accounting
-// detail and the use of the admin tokens, which the auditor reads through the
-// administration API if at all.
-var ReservedTables = []string{"admin_token_use", "usage_hourly"}
+// detail, the use of the admin tokens, and the API keys with the hashes of
+// their secrets. What was done to a key is in admin_changes.
+var ReservedTables = []string{"admin_token_use", "api_key_revocations", "api_key_secrets", "api_keys", "usage_hourly"}
 
 var identifier = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,62}$`)
 
@@ -58,8 +58,8 @@ ALTER ROLE %[1]s SET default_transaction_read_only = on;
 GRANT CONNECT ON DATABASE %[2]s TO %[1]s;
 GRANT USAGE ON SCHEMA %[3]s TO %[1]s;
 
--- Only what the checks and the export read. Not usage_hourly (accounting) nor
--- admin_token_use. The outbox also holds usage events (who used which model, at
+-- Only what the checks and the export read. Not usage_hourly (accounting),
+-- admin_token_use, nor the API keys and their secret hashes. The outbox also holds usage events (who used which model, at
 -- what cost, never the content of a request): see docs/AUDIT.md.
 GRANT SELECT ON
     %[4]s

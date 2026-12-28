@@ -21,6 +21,7 @@ Each ADR captures one significant decision: context, decision, consequences. Sta
 | [0015](0015-go-version-policy.md) | Go version policy: the latest stable release | Superseded by ADR-0017 |
 | [0016](0016-admin-roles.md) | Roles of the administration API | Accepted |
 | [0017](0017-go-patch-releases-and-vulnerability-check.md) | Go patch releases are pinned, and known vulnerabilities are checked | Accepted |
+| [0018](0018-database-api-keys.md) | API keys in the database and the revocation list | Accepted |
 
 ## Template
 

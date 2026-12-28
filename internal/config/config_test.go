@@ -1082,3 +1082,38 @@ func TestAdminUseFlushEvery(t *testing.T) {
 		}
 	}
 }
+
+func TestDatabaseKeySettings(t *testing.T) {
+	compile := func(extra string) (*Config, error) {
+		cfg, err := Parse([]byte("profile: air-gapped\ndatabase:\n  url_env: DB_URL\n" + extra))
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = Compile(cfg, nil, func(string) string { return "postgres://x" })
+		return cfg, err
+	}
+	cfg, err := compile("")
+	if err != nil || cfg.Database.KeysPollEvery != 5*time.Second || cfg.Database.KeysMaxStaleness != 15*time.Minute {
+		t.Fatalf("defaults: %+v %v", cfg.Database, err)
+	}
+	for _, ok := range []string{
+		"  keys_poll_every: 1s\n", "  keys_poll_every: 1h\n  keys_max_staleness: 1h\n",
+		"  keys_max_staleness: 5s\n", "  keys_max_staleness: 24h\n",
+	} {
+		if _, err := compile(ok); err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
+	}
+	for extra, want := range map[string]string{
+		"  keys_poll_every: 500ms\n":   "keys_poll_every",
+		"  keys_poll_every: 2h\n":      "keys_poll_every",
+		"  keys_poll_every: -1s\n":     "keys_poll_every",
+		"  keys_max_staleness: 4s\n":   "keys_max_staleness", // shorter than the default poll
+		"  keys_max_staleness: 25h\n":  "keys_max_staleness",
+		"  keys_max_staleness: -15m\n": "keys_max_staleness",
+	} {
+		if _, err := compile(extra); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v", extra, err)
+		}
+	}
+}
