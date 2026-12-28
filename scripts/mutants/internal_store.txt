@@ -26,7 +26,7 @@ internal/store/auditor.go	LOGIN NOSUPERUSER NOCREATEDB	LOGIN SUPERUSER NOCREATED
 internal/store/auditor.go	SET default_transaction_read_only = on;	SET default_transaction_read_only = off;
 internal/store/auditor.go	GRANT SELECT ON	GRANT ALL ON
 internal/store/auditor.go	"outbox", "outbox_consumers", "outbox_prunes", "schema_migrations",	"outbox", "outbox_consumers", "schema_migrations",
-internal/store/auditor.go	var ReservedTables = []string{"admin_token_use", "usage_hourly"}	var ReservedTables = []string{"usage_hourly"}
+internal/store/auditor.go	"api_key_secrets", "api_keys", "usage_hourly"}	"api_keys", "usage_hourly"}
 internal/store/auditor.go	tables = append(tables, q(schema, t))	tables = append(tables, q(t))
 internal/store/auditor.go	GRANT USAGE ON SCHEMA %[3]s TO %[1]s;	GRANT ALL ON SCHEMA %[3]s TO %[1]s;
 internal/store/apikeys.go	case !inFile && !out.InDatabase:	case !inFile:

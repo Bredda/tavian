@@ -108,13 +108,19 @@ func TestRevokingIsRecordedInTheSameTransaction(t *testing.T) {
 	if err != nil || len(set.Revoked) != 2 || !set.Revoked["db-key"].Equal(keyTime) || !set.Revoked["file-key"].Equal(keyTime) {
 		t.Errorf("revoked = %v %v", set.Revoked, err)
 	}
-	var detail string
-	if err := st.Pool().QueryRow(ctx, `SELECT detail::text FROM admin_changes WHERE event_id = 'revoke-db-key'`).Scan(&detail); err != nil {
-		t.Fatal(err)
-	}
-	for _, want := range []string{`"in_file": false`, `"in_database": true`, `"already_revoked": false`} {
-		if !strings.Contains(detail, want) {
-			t.Errorf("detail %s lacks %s", detail, want)
+	for event, wants := range map[string][]string{
+		"revoke-db-key":   {`"in_file": false`, `"in_database": true`, `"already_revoked": false`},
+		"revoke-file-key": {`"in_file": true`, `"in_database": false`, `"already_revoked": false`},
+		"revoke-again":    {`"already_revoked": true`},
+	} {
+		var detail string
+		if err := st.Pool().QueryRow(ctx, `SELECT detail::text FROM admin_changes WHERE event_id = $1`, event).Scan(&detail); err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range wants {
+			if !strings.Contains(detail, want) {
+				t.Errorf("%s: detail %s lacks %s", event, detail, want)
+			}
 		}
 	}
 	if n := rows(t, st, `SELECT count(*) FROM outbox WHERE kind = 'admin_change' AND event_id LIKE 'revoke-%'`); n != 4 {

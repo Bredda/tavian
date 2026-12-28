@@ -21,6 +21,7 @@ type fakeSource struct {
 	during func() // runs inside a load, after the content was taken
 
 	listens int
+	refuse  int // how many connection attempts fail before one listens
 	changed func()
 	drop    chan error // ends the current listener
 }
@@ -48,7 +49,11 @@ func (f *fakeSource) ListenAPIKeys(ctx context.Context, listening func(uint32), 
 	f.mu.Lock()
 	f.listens++
 	f.changed = changed
+	refused := f.listens <= f.refuse
 	f.mu.Unlock()
+	if refused {
+		return errors.New("connection refused")
+	}
 	listening(1)
 	select {
 	case <-ctx.Done():
@@ -253,4 +258,14 @@ func TestALostListenerIsReplacedAndWhatWasMissedIsRead(t *testing.T) {
 	f.drop <- errors.New("connection reset")
 	eventually(t, "listening again", func() bool { _, listens := f.count(); return listens == 2 })
 	eventually(t, "what changed meanwhile", func() bool { return table.Revoked("app") })
+}
+
+func TestAListenerThatCannotConnectIsTriedAgainSoon(t *testing.T) {
+	f := newFake()
+	f.refuse = 1
+	table := New(f, Options{PollEvery: time.Hour, MaxStaleness: time.Hour})
+	stop := run(t, table)
+	defer stop()
+	eventually(t, "a second attempt", func() bool { _, listens := f.count(); return listens == 2 })
+	eventually(t, "a reading once it listens", func() bool { loads, _ := f.count(); return loads >= 1 })
 }
